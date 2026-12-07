@@ -104,15 +104,21 @@ export default function SOpsPortal() {
                       <Clock className="w-4 h-4" />
                       Updated {new Date(sop.updated_at || sop.created_at).toLocaleDateString()}
                     </div>
-                    <a
-                      href={sop.file}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex w-full items-center justify-center gap-2 bg-zinc-50 hover:bg-[#004d40] text-zinc-700 hover:text-white border border-zinc-200 hover:border-[#004d40] rounded py-3 font-semibold transition-colors"
-                    >
-                      <Download className="w-4 h-4" />
-                      Download PDF
-                    </a>
+                    {(sop.file || sop.assets?.some((a) => a.is_active)) && (
+                      <a
+                        href={
+                          sop.file ||
+                          sop.assets?.find((a) => a.is_active)?.file ||
+                          "#"
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex w-full items-center justify-center gap-2 bg-zinc-50 hover:bg-[#004d40] text-zinc-700 hover:text-white border border-zinc-200 hover:border-[#004d40] rounded py-3 font-semibold transition-colors"
+                      >
+                        <Download className="w-4 h-4" />
+                        {sop.file ? "Download PDF" : "Open Media"}
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}

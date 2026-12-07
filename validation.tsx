@@ -53,7 +53,7 @@ const ResetPasswordSchema = Yup.object().shape({
 const CreateSopSchema = Yup.object().shape({
     title: Yup.string().required("Title is required"),
     description: Yup.string().required("Description is required"),
-    file: Yup.mixed().required("A document file is required"),
+    file: Yup.mixed().nullable(),
     is_all_departments: Yup.boolean(),
     department_names: Yup.array().of(Yup.string())
 });
@@ -61,7 +61,7 @@ const CreateSopSchema = Yup.object().shape({
 const UpdateSopSchema = Yup.object().shape({
     title: Yup.string().required("Title is required"),
     description: Yup.string().required("Description is required"),
-    file: Yup.mixed().nullable(), // Optional for updates
+    file: Yup.mixed().nullable(),
     is_all_departments: Yup.boolean(),
     department_names: Yup.array().of(Yup.string())
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Upload, FileText, X } from "lucide-react";
+import { Upload, FileText, Headphones, Video, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface FilePickerProps {
@@ -12,6 +12,19 @@ interface FilePickerProps {
   value?: File | null;
   className?: string;
   error?: string;
+  placeholder?: string;
+}
+
+function getFileIcon(file: File) {
+  const type = file.type || "";
+  const name = file.name.toLowerCase();
+  if (type.startsWith("video/") || /\.(mp4|webm|mov)$/.test(name)) {
+    return <Video className="h-5 w-5" />;
+  }
+  if (type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|aac)$/.test(name)) {
+    return <Headphones className="h-5 w-5" />;
+  }
+  return <FileText className="h-5 w-5" />;
 }
 
 export function FilePicker({
@@ -22,6 +35,7 @@ export function FilePicker({
   value,
   className,
   error,
+  placeholder,
 }: FilePickerProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -53,36 +67,41 @@ export function FilePicker({
       <div
         onClick={() => inputRef.current?.click()}
         className={cn(
-          "flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed border-zinc-200 bg-zinc-50/50 p-6 transition-all hover:border-[#004d40] hover:bg-[#004d40]/5",
+          "flex min-h-[88px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed border-zinc-200 bg-zinc-50/50 p-4 transition-all hover:border-[#004d40] hover:bg-[#004d40]/5",
           value && "border-[#004d40] bg-[#004d40]/5",
           error && "border-red-500 bg-red-50"
         )}
       >
         {!value ? (
           <>
-            <div className="mb-3 rounded bg-zinc-100 p-3 text-zinc-500 group-hover:bg-[#004d40]/10 group-hover:text-[#004d40]">
-              <Upload className="h-6 w-6" />
+            <div className="mb-2 rounded bg-zinc-100 p-2 text-zinc-500 group-hover:bg-[#004d40]/10 group-hover:text-[#004d40]">
+              <Upload className="h-4 w-4" />
             </div>
             <div className="text-center">
-              <p className="text-sm font-medium text-zinc-700">
-                Click to upload or drag and drop
+              <p className="text-xs font-medium text-zinc-700">
+                {placeholder || "Click to upload"}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                {accept ? `Supported: ${accept.split(',').map(ext => ext.trim().replace('.', '').toUpperCase()).join(', ')}` : 'Select a file'}
+              <p className="mt-0.5 text-[11px] text-zinc-500">
+                {accept
+                  ? `Supported: ${accept
+                      .split(",")
+                      .map((ext) => ext.trim().replace(".", "").toUpperCase())
+                      .join(", ")}`
+                  : "Select a file"}
               </p>
             </div>
           </>
         ) : (
-          <div className="flex w-full items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="rounded bg-[#004d40] p-2 text-white">
-                <FileText className="h-5 w-5" />
+          <div className="flex w-full items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="rounded bg-[#004d40] p-2 text-white shrink-0">
+                {getFileIcon(value)}
               </div>
               <div className="overflow-hidden">
-                <p className="truncate text-sm font-medium text-zinc-700">
+                <p className="truncate text-xs font-medium text-zinc-700">
                   {value.name}
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-[11px] text-zinc-500">
                   {(value.size / 1024 / 1024).toFixed(2)} MB
                 </p>
               </div>
@@ -90,9 +109,9 @@ export function FilePicker({
             <button
               type="button"
               onClick={handleRemove}
-              className="rounded p-1 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-600 transition-colors"
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-600 transition-colors shrink-0"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         )}

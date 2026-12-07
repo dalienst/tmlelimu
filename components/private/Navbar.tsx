@@ -61,7 +61,7 @@ export default function Navbar() {
       { name: "Dashboard", href: "/hr/dashboard", icon: LayoutDashboard },
       { name: "User Management", href: "/hr/employees", icon: Users },
       // { name: "System Settings", href: "/hr/settings", icon: Settings },
-      { name: "Certificates", href: "/hr/certificates", icon: Award },
+      { name: "Badges", href: "/hr/badges", icon: Award },
       // { name: "AI Assistant", href: "/employee/assistant", icon: Bot },
     ];
   } else if (isHR) {
@@ -70,14 +70,14 @@ export default function Navbar() {
       { name: "Departments", href: "/hr/departments", icon: Building2 },
       { name: "Employees", href: "/hr/employees", icon: Users },
       { name: "SOPs", href: "/hr/sops", icon: FileText },
-      { name: "Certificates", href: "/hr/certificates", icon: Award },
+      { name: "Badges", href: "/hr/badges", icon: Award },
       // { name: "AI Assistant", href: "/employee/assistant", icon: Bot },
     ];
   } else if (isManager) {
     navLinks = [
       { name: "Dashboard", href: "/manager/dashboard", icon: LayoutDashboard },
       { name: "SOPs", href: "/manager/team-sops", icon: Briefcase },
-      { name: "Certificates", href: "/manager/certificates", icon: Award },
+      { name: "Badges", href: "/manager/badges", icon: Award },
       // { name: "AI Assistant", href: "/employee/assistant", icon: Bot },
     ];
   } else if (isHOD) {
@@ -85,7 +85,7 @@ export default function Navbar() {
       { name: "Dashboard", href: "/hod/dashboard", icon: LayoutDashboard },
       // { name: "Dept Analytics", href: "/hod/analytics", icon: BarChart3 },
       { name: "Resources", href: "/hod/resources", icon: FileText },
-      { name: "Certificates", href: "/manager/certificates", icon: Award },
+      { name: "Badges", href: "/manager/badges", icon: Award },
       // { name: "AI Assistant", href: "/employee/assistant", icon: Bot },
     ];
   } else if (isTrainer) {
@@ -93,14 +93,14 @@ export default function Navbar() {
       { name: "Dashboard", href: "/trainer/dashboard", icon: LayoutDashboard },
       { name: "Courses", href: "/trainer/courses", icon: GraduationCap },
       { name: "Students", href: "/trainer/students", icon: Users },
-      { name: "My Certificates", href: "/employee/certificates", icon: Award },
+      { name: "My Badges", href: "/employee/badges", icon: Award },
     ];
   } else {
     // Default employee or fallback links
     navLinks = [
       { name: "Dashboard", href: "/employee/dashboard", icon: LayoutDashboard },
       { name: "SOP Library", href: "/employee/sops", icon: FileText },
-      { name: "Certificates", href: "/employee/certificates", icon: Award },
+      { name: "Badges", href: "/employee/badges", icon: Award },
       // { name: "AI Assistant", href: "/employee/assistant", icon: Bot },
     ];
   }
@@ -118,7 +118,7 @@ export default function Navbar() {
   else if (isTrainer) rolePath = "/trainer";
 
   const profileHref = `${rolePath}/profile`;
-  const certificatesHref = isTrainer ? "/employee/certificates" : isHOD ? "/manager/certificates" : `${rolePath}/certificates`;
+  const badgesHref = isTrainer ? "/employee/badges" : isHOD ? "/manager/badges" : `${rolePath}/badges`;
 
   return (
     <nav className="bg-white border-b border-zinc-200 sticky top-0 z-50">
@@ -218,12 +218,12 @@ export default function Navbar() {
                       Your Profile
                     </Link>
                     <Link
-                      href={certificatesHref}
+                      href={badgesHref}
                       className="flex items-center px-3 py-2 text-sm text-zinc-700 rounded hover:bg-zinc-50 hover:text-zinc-900 transition-colors mt-1"
                       onClick={() => setIsProfileOpen(false)}
                     >
                       <Award className="w-4 h-4 mr-2 text-zinc-400" />
-                      Certificates
+                      Badges
                     </Link>
                     <button
                       onClick={() => signOut({ callbackUrl: "/login" })}
@@ -306,12 +306,12 @@ export default function Navbar() {
               Your Profile
             </Link>
             <Link
-              href={certificatesHref}
+              href={badgesHref}
               onClick={() => setIsMobileMenuOpen(false)}
               className="flex items-center px-3 py-2.5 rounded text-base font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
             >
               <Award className="w-5 h-5 mr-3 text-zinc-400" />
-              Certificates
+              Badges
             </Link>
             <button
               onClick={() => signOut({ callbackUrl: "/login" })}
