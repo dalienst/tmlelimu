@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Formik, Form } from "formik";
 import toast from "react-hot-toast";
-import { useSession } from "next-auth/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CreateSopSchema } from "@/validation";
 
 import { Input } from "@/components/ui/input";
@@ -13,53 +13,98 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import useAxiosAuth from "@/hooks/authentication/useAxiosAuth";
 import { createSops } from "@/services/sops";
+import { createSOPAsset, AssetType } from "@/services/sopassets";
 import { FilePicker } from "@/components/ui/file-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useFetchDepartments } from "@/hooks/departments/actions";
-import { Building2, Search } from "lucide-react";
+import { Building2, Search, FileText, Video, Headphones } from "lucide-react";
 
 export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
-  const { data: session } = useSession();
   const [fileError, setFileError] = useState("");
+  const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [deptSearch, setDeptSearch] = useState("");
-  const { data: departments, isLoading: isLoadingDepartments } = useFetchDepartments();
+  const { data: departments, isLoading: isLoadingDepartments } =
+    useFetchDepartments();
+  const queryClient = useQueryClient();
 
   const initialValues = {
     title: "",
     description: "",
-    file: null,
+    pdfFile: null as File | null,
+    videoFile: null as File | null,
+    audioFile: null as File | null,
     is_active: true,
     is_all_departments: false,
     department_names: [] as string[],
   };
 
-  const headers = useAxiosAuth()
+  const headers = useAxiosAuth();
 
-  const handleSubmit = async (values: any, { setSubmitting }: any) => {
+  const handleSubmit = async (values: typeof initialValues, { setSubmitting }: any) => {
     try {
-      if (!values.file) {
-        setFileError("A document file is required.");
+      const filesToUpload: { type: AssetType; file: File; label: string }[] = [];
+      if (values.pdfFile) {
+        filesToUpload.push({ type: "pdf", file: values.pdfFile, label: "PDF Document" });
+      }
+      if (values.videoFile) {
+        filesToUpload.push({ type: "video", file: values.videoFile, label: "Video Walkthrough" });
+      }
+      if (values.audioFile) {
+        filesToUpload.push({ type: "audio", file: values.audioFile, label: "Audio Version" });
+      }
+
+      if (filesToUpload.length === 0) {
+        setFileError("Attach at least one SOP file (PDF, Video, or Audio).");
         return;
       }
       setFileError("");
 
-      const formData = new FormData();
-      formData.append("title", values.title);
-      formData.append("description", values.description);
-      formData.append("file", values.file);
-      formData.append("is_active", String(values.is_active));
-      formData.append("is_all_departments", String(values.is_all_departments));
-      
+      setUploadStatus("Creating SOP record...");
+      const sopFormData = new FormData();
+      sopFormData.append("title", values.title);
+      sopFormData.append("description", values.description);
+      sopFormData.append("is_active", String(values.is_active));
+      sopFormData.append("is_all_departments", String(values.is_all_departments));
+
       values.department_names.forEach((name: string) => {
-        formData.append("department_names", name);
+        sopFormData.append("department_names", name);
       });
 
-      await createSops(formData as any, headers)
-      toast.success("SOP created successfully");
+      const createdSop = await createSops(sopFormData, headers);
+
+      for (let i = 0; i < filesToUpload.length; i++) {
+        const item = filesToUpload[i];
+        setUploadStatus(
+          `Uploading ${item.label} (${i + 1} of ${filesToUpload.length})...`
+        );
+        setUploadProgress(0);
+
+        const assetFormData = new FormData();
+        assetFormData.append("sop", createdSop.reference);
+        assetFormData.append("asset_type", item.type);
+        assetFormData.append("title", item.label);
+        assetFormData.append("file", item.file);
+
+        await createSOPAsset(assetFormData, headers, (pct) => {
+          setUploadProgress(pct);
+        });
+      }
+
+      queryClient.invalidateQueries({ queryKey: ["sops"] });
+      queryClient.invalidateQueries({ queryKey: ["auth-sops"] });
+      queryClient.invalidateQueries({ queryKey: ["account"] });
+      toast.success("SOP and media assets created successfully");
       onSuccess();
     } catch (error: any) {
-      toast.error(error?.response?.data?.detail || "Failed to create SOP");
+      toast.error(
+        error?.response?.data?.detail ||
+          error?.response?.data?.title?.[0] ||
+          "Failed to create SOP"
+      );
     } finally {
+      setUploadStatus("");
+      setUploadProgress(0);
       setSubmitting(false);
     }
   };
@@ -79,7 +124,7 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
         isSubmitting,
         setFieldValue,
       }) => (
-        <Form className="space-y-6">
+        <Form className="space-y-5">
           <div className="space-y-2">
             <Label htmlFor="title" className="text-zinc-700">
               Title
@@ -93,7 +138,9 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
               onBlur={handleBlur}
               value={values.title}
               className={
-                errors.title && touched.title ? "border-red-500 focus-visible:ring-red-500" : "border-zinc-200 focus-visible:ring-[#004d40]"
+                errors.title && touched.title
+                  ? "border-red-500 focus-visible:ring-red-500"
+                  : "border-zinc-200 focus-visible:ring-[#004d40]"
               }
             />
             {errors.title && touched.title && (
@@ -113,41 +160,101 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
               onBlur={handleBlur}
               value={values.description}
               rows={3}
-              className={`resize-none min-h-[80px] ${errors.description && touched.description
+              className={`resize-none min-h-[75px] ${
+                errors.description && touched.description
                   ? "border-red-500 focus-visible:ring-red-500"
                   : "border-zinc-200 focus-visible:ring-[#004d40]"
-                }`}
+              }`}
             />
             {errors.description && touched.description && (
               <p className="text-sm text-red-500">{errors.description}</p>
             )}
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="file" className="text-zinc-700">
-              SOP Document (PDF or Word)
-            </Label>
-            <FilePicker
-              id="file"
-              name="file"
-              accept=".pdf,.doc,.docx"
-              value={values.file}
-              onChange={(file) => {
-                setFieldValue("file", file);
-                setFileError("");
-              }}
-              error={fileError || (errors.file && touched.file ? String(errors.file) : "")}
-            />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label className="text-zinc-700">
+                SOP Formats (attach one or more)
+              </Label>
+              <span className="text-[11px] text-zinc-400 font-medium">
+                PDF, Video, and/or Audio
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="pdfFile"
+                  className="text-xs text-zinc-600 flex items-center gap-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#004d40]" /> PDF Document
+                </Label>
+                <FilePicker
+                  id="pdfFile"
+                  name="pdfFile"
+                  accept=".pdf"
+                  placeholder="Upload PDF document"
+                  value={values.pdfFile}
+                  onChange={(file) => {
+                    setFieldValue("pdfFile", file);
+                    setFileError("");
+                  }}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="videoFile"
+                    className="text-xs text-zinc-600 flex items-center gap-1.5"
+                  >
+                    <Video className="w-3.5 h-3.5 text-[#004d40]" /> Video Walkthrough
+                  </Label>
+                  <FilePicker
+                    id="videoFile"
+                    name="videoFile"
+                    accept=".mp4,.webm,.mov"
+                    placeholder="Upload video"
+                    value={values.videoFile}
+                    onChange={(file) => {
+                      setFieldValue("videoFile", file);
+                      setFileError("");
+                    }}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="audioFile"
+                    className="text-xs text-zinc-600 flex items-center gap-1.5"
+                  >
+                    <Headphones className="w-3.5 h-3.5 text-[#004d40]" /> Audio Version
+                  </Label>
+                  <FilePicker
+                    id="audioFile"
+                    name="audioFile"
+                    accept=".mp3,.wav,.m4a,.ogg,.aac"
+                    placeholder="Upload audio"
+                    value={values.audioFile}
+                    onChange={(file) => {
+                      setFieldValue("audioFile", file);
+                      setFileError("");
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
             {fileError && <p className="text-sm text-red-500">{fileError}</p>}
-            {errors.file && touched.file && (
-              <p className="text-sm text-red-500">{String(errors.file)}</p>
-            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-row items-center justify-between rounded border border-zinc-200 bg-zinc-50 p-3 shadow-sm">
               <div className="space-y-0.5">
-                <Label htmlFor="is_active" className="text-sm text-zinc-700 font-semibold">
+                <Label
+                  htmlFor="is_active"
+                  className="text-sm text-zinc-700 font-semibold"
+                >
                   Active Status
                 </Label>
                 <p className="text-[11px] text-zinc-500 leading-tight pr-2">
@@ -164,7 +271,10 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
 
             <div className="flex flex-row items-center justify-between rounded border border-zinc-200 bg-zinc-50 p-3 shadow-sm">
               <div className="space-y-0.5">
-                <Label htmlFor="is_all_departments" className="text-sm text-zinc-700 font-semibold">
+                <Label
+                  htmlFor="is_all_departments"
+                  className="text-sm text-zinc-700 font-semibold"
+                >
                   All Departments
                 </Label>
                 <p className="text-[11px] text-zinc-500 leading-tight pr-2">
@@ -174,7 +284,9 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
               <Switch
                 id="is_all_departments"
                 checked={values.is_all_departments}
-                onCheckedChange={(checked) => setFieldValue("is_all_departments", checked)}
+                onCheckedChange={(checked) =>
+                  setFieldValue("is_all_departments", checked)
+                }
                 className="data-[state=checked]:bg-[#004d40]"
               />
             </div>
@@ -188,9 +300,9 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
               </Label>
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-zinc-400" />
-                <Input 
-                  type="text" 
-                  placeholder="Search departments..." 
+                <Input
+                  type="text"
+                  placeholder="Search departments..."
                   className="pl-9 h-9 text-sm focus-visible:ring-[#004d40] border-zinc-200"
                   value={deptSearch}
                   onChange={(e) => setDeptSearch(e.target.value)}
@@ -198,30 +310,62 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
               </div>
               <div className="max-h-40 overflow-y-auto border border-zinc-200 rounded p-2 bg-zinc-50/50 space-y-1">
                 {isLoadingDepartments ? (
-                  <p className="text-sm text-zinc-500 p-2 text-center">Loading departments...</p>
+                  <p className="text-sm text-zinc-500 p-2 text-center">
+                    Loading departments...
+                  </p>
                 ) : departments && departments.length > 0 ? (
                   departments
-                    .filter((d) => d.name.toLowerCase().includes(deptSearch.toLowerCase()))
+                    .filter((d) =>
+                      d.name.toLowerCase().includes(deptSearch.toLowerCase())
+                    )
                     .map((dept) => (
-                    <label key={dept.reference} className="flex items-center space-x-3 p-2 hover:bg-white rounded cursor-pointer transition-colors border border-transparent hover:border-zinc-200 shadow-sm hover:shadow">
-                      <Checkbox
-                        checked={values.department_names.includes(dept.name)}
-                        onCheckedChange={(checked) => {
-                          const current = values.department_names;
-                          if (checked) {
-                            setFieldValue("department_names", [...current, dept.name]);
-                          } else {
-                            setFieldValue("department_names", current.filter((name: string) => name !== dept.name));
-                          }
-                        }}
-                        className="data-[state=checked]:bg-[#004d40] data-[state=checked]:border-[#004d40]"
-                      />
-                      <span className="text-sm font-medium text-zinc-700">{dept.name}</span>
-                    </label>
-                  ))
+                      <label
+                        key={dept.reference}
+                        className="flex items-center space-x-3 p-2 hover:bg-white rounded cursor-pointer transition-colors border border-transparent hover:border-zinc-200 shadow-sm hover:shadow"
+                      >
+                        <Checkbox
+                          checked={values.department_names.includes(dept.name)}
+                          onCheckedChange={(checked) => {
+                            const current = values.department_names;
+                            if (checked) {
+                              setFieldValue("department_names", [
+                                ...current,
+                                dept.name,
+                              ]);
+                            } else {
+                              setFieldValue(
+                                "department_names",
+                                current.filter((name: string) => name !== dept.name)
+                              );
+                            }
+                          }}
+                          className="data-[state=checked]:bg-[#004d40] data-[state=checked]:border-[#004d40]"
+                        />
+                        <span className="text-sm font-medium text-zinc-700">
+                          {dept.name}
+                        </span>
+                      </label>
+                    ))
                 ) : (
-                  <p className="text-sm text-zinc-500 p-2 text-center">No departments available.</p>
+                  <p className="text-sm text-zinc-500 p-2 text-center">
+                    No departments available.
+                  </p>
                 )}
+              </div>
+            </div>
+          )}
+
+          {uploadStatus && (
+            <div className="space-y-1.5 rounded border border-emerald-100 bg-emerald-50/60 p-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#004d40]">
+                <span>{uploadStatus}</span>
+                <span>{uploadProgress}%</span>
+              </div>
+              <div className="w-full bg-emerald-100 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className="bg-[#004d40] h-1.5 rounded-full transition-all duration-200"
+                  style={{ width: `${uploadProgress}%` }}
+                />
               </div>
             </div>
           )}
@@ -232,7 +376,7 @@ export default function CreateSop({ onSuccess }: { onSuccess: () => void }) {
               disabled={isSubmitting}
               className="w-full bg-[#004d40] hover:bg-[#00332b] text-white py-2.5 shadow-md transition-all"
             >
-              {isSubmitting ? "Uploading..." : "Upload SOP"}
+              {isSubmitting ? uploadStatus || "Uploading..." : "Upload SOP"}
             </Button>
           </div>
         </Form>

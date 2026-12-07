@@ -104,17 +104,32 @@ export default function SOPReadersModal({ isOpen, onClose, sop, departmentStaff 
           </div>
         </div>
 
-        {/* Progress Bar for Reading Status */}
+        {/* Progress Bar for In-Progress Status */}
         {!isCompleted && (
           <div className="w-full">
             <div className="flex justify-between text-[10px] text-zinc-500 font-semibold uppercase tracking-wider mb-1.5">
-              <span>{prog.max_scroll_percent}% Read</span>
-              {sop.total_pages > 0 && <span>Page {prog.highest_page_read} of {sop.total_pages}</span>}
+              <span>
+                {prog.completion_percent ?? prog.max_scroll_percent}% Complete
+              </span>
+              <span>
+                {prog.last_asset_type === "video"
+                  ? "Watching Video"
+                  : prog.last_asset_type === "audio"
+                  ? "Listening Audio"
+                  : sop.total_pages > 0
+                  ? `Page ${prog.highest_page_read} of ${sop.total_pages}`
+                  : "Reading PDF"}
+              </span>
             </div>
             <div className="w-full bg-zinc-200 rounded-full h-1.5 overflow-hidden">
               <div 
                 className="bg-[#004d40] h-1.5 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(0, prog.max_scroll_percent))}%` }}
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.max(0, prog.completion_percent ?? prog.max_scroll_percent)
+                  )}%`,
+                }}
               ></div>
             </div>
           </div>
